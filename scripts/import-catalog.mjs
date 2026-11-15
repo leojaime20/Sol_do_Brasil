@@ -14,7 +14,7 @@ writes.push({update:{name:`${name}/catalog/summary`, fields:{
   count:{integerValue:String(songs.length)},
   years:{arrayValue:{values:years.map(year=>({integerValue:String(year)}))}},
   importedAt:{timestampValue:new Date().toISOString()},
-  source:{stringValue:'musicas-spotify-final.csv'},
+  source:{stringValue:'musicas.csv + playlist_spotify_364_musicas.xlsx'},
 }}});
 for (let start=0;start<writes.length;start+=400) {
   await googleApi(`${documentsUrl}:commit`,{method:'POST',body:JSON.stringify({writes:writes.slice(start,start+400)})});

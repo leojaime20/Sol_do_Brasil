@@ -24,7 +24,7 @@ export function validSong(value: unknown): value is Song {
   return typeof song.id === 'string' && typeof song.title === 'string' && song.title.length > 0
     && typeof song.artist === 'string' && song.artist.length > 0
     && Number.isInteger(song.year) && song.year >= 1900 && song.year <= 2100
-    && typeof song.spotifyUrl === 'string' && /^https:\/\/open\.spotify\.com\/(?:track\/[A-Za-z0-9]{22}|search\/[A-Za-z0-9%._~!$&'()*+,;=:@-]+)$/.test(song.spotifyUrl)
+    && typeof song.spotifyUrl === 'string' && /^https:\/\/open\.spotify\.com\/track\/[A-Za-z0-9]{22}$/.test(song.spotifyUrl)
     && (song.origin === undefined || song.origin === 'brazilian' || song.origin === 'international')
     && (song.sourceUrl === undefined || (typeof song.sourceUrl === 'string' && /^https:\/\/(?:www\.top40charts\.net|www\.officialcharts\.com)\//.test(song.sourceUrl)));
 }

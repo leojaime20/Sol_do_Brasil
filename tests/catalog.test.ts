@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { filterSongs, randomSong, songsForCatalog, validSong, type Song } from '../src/catalog';
 import internationalCatalog from '../src/international-catalog.json';
+import internationalPlaylist from '../src/international-playlist.json';
 import { readFileSync } from 'node:fs';
 import { parse } from 'csv-parse/sync';
 const songs: Song[] = (parse(readFileSync(new URL('../data/musicas.csv',import.meta.url),'utf8'),{columns:true,bom:true,skip_empty_lines:true}) as Record<string,string>[]).map((row: Record<string,string>) => ({id:row.id,title:row.nome,artist:row.artista,year:Number(row.ano_real),spotifyUrl:row.link_da_faixa}));
 describe('Acervo original', () => {
   it('preserva todos os registros e IDs do CSV', () => {
-    expect(songs).toHaveLength(506);
-    expect(new Set(songs.map(song => song.id)).size).toBe(506);
+    expect(songs).toHaveLength(573);
+    expect(new Set(songs.map(song => song.id)).size).toBe(573);
     expect(songs.every(validSong)).toBe(true);
     expect(Math.min(...songs.map(song=>song.year))).toBe(1960);
     expect(Math.max(...songs.map(song=>song.year))).toBe(2026);
@@ -34,22 +35,33 @@ describe('Acervo original', () => {
   it('rejeita links que não são faixas Spotify válidas', () => {
     expect(validSong({...songs[0],spotifyUrl:'javascript:alert(1)'})).toBe(false);
     expect(validSong({...songs[0],spotifyUrl:'https://open.spotify.com.evil/track/abc'})).toBe(false);
+    expect(validSong({...songs[0],spotifyUrl:'https://open.spotify.com/search/Windy'})).toBe(false);
   });
 });
 
 describe('Catálogo internacional e mix', () => {
   const international = internationalCatalog as Song[];
+  const playlist = internationalPlaylist as Song[];
+  const allInternational = [...international, ...playlist];
   it('tem cinco faixas válidas por ano de 1960 a 2026 e fonte rastreável', () => {
     expect(international).toHaveLength(335);
     expect(new Set(international.map(song => song.id)).size).toBe(335);
     expect(international.every(song => validSong(song) && song.origin === 'international' && song.sourceUrl)).toBe(true);
+    expect(international.find(song => song.title === 'Windy')?.spotifyUrl).toBe('https://open.spotify.com/track/3XvACX6sYu4bml5JdxGIaN');
     for (let year = 1960; year <= 2026; year++) expect(international.filter(song => song.year === year)).toHaveLength(5);
   });
+  it('inclui as faixas novas da planilha sem repetir IDs ou links', () => {
+    expect(playlist).toHaveLength(242);
+    expect(playlist.every(song => validSong(song) && song.origin === 'international' && song.year >= 1960 && song.year <= 2026)).toBe(true);
+    expect(new Set(allInternational.map(song => song.id)).size).toBe(allInternational.length);
+    expect(new Set(playlist.map(song => song.spotifyUrl)).size).toBe(playlist.length);
+    expect(playlist.every(song => !international.some(existing => existing.spotifyUrl === song.spotifyUrl))).toBe(true);
+  });
   it('filtra cada modo e combina os dois acervos no mix', () => {
-    expect(songsForCatalog(songs, international, 'brazilian')).toHaveLength(songs.length);
-    expect(songsForCatalog(songs, international, 'international')).toHaveLength(international.length);
-    const mix = songsForCatalog(songs, international, 'mix');
-    expect(mix).toHaveLength(songs.length + international.length);
+    expect(songsForCatalog(songs, allInternational, 'brazilian')).toHaveLength(songs.length);
+    expect(songsForCatalog(songs, allInternational, 'international')).toHaveLength(allInternational.length);
+    const mix = songsForCatalog(songs, allInternational, 'mix');
+    expect(mix).toHaveLength(songs.length + allInternational.length);
     expect(new Set(mix.map(song => song.id)).size).toBe(mix.length);
     expect(filterSongs(mix, '', 2026)).toHaveLength(9);
   });
