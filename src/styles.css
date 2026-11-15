@@ -33,4 +33,5 @@
 .qr-target{position:absolute;width:66%;aspect-ratio:1;border:3px solid #f4d67c;border-radius:20px;box-shadow:0 0 0 200px #0b1b1355;pointer-events:none}
 .qr-loading{position:absolute;color:#f4d67c}
 .qr-message{min-height:44px;margin-top:15px;color:var(--green);font-size:12px;line-height:1.5;text-align:center}
+.toast a{text-decoration:underline;text-underline-offset:3px;font-weight:700;white-space:nowrap}
 @media(max-width:700px){.qr-callout{flex-direction:column;align-items:stretch;gap:14px;padding:17px;margin-bottom:18px}.qr-callout-icon{width:42px;height:42px}.qr-callout h2{font-size:19px}.qr-callout p{font-size:10px}.qr-open-button{width:100%;min-height:51px}.qr-overlay{padding:12px}.qr-dialog{padding:17px}}

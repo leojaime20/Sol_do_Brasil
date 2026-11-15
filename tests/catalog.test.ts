@@ -85,4 +85,13 @@ describe('Leitura do QR Code', () => {
       if (mode !== 'mix') expect(picked?.origin ?? 'brazilian').toBe(mode);
     }
   });
+  it('lê o ano da carta de 2026 e seleciona links diretos de faixas', () => {
+    const year = parseQrYear('2026')!;
+    const international = [...internationalCatalog, ...internationalPlaylist] as Song[];
+    for (const mode of ['brazilian', 'international', 'mix'] as const) {
+      const candidates = filterSongs(songsForCatalog(songs, international, mode), '', year);
+      expect(candidates.length).toBeGreaterThan(0);
+      expect(candidates.every(song => /^https:\/\/open\.spotify\.com\/track\/[A-Za-z0-9]{22}$/.test(song.spotifyUrl))).toBe(true);
+    }
+  });
 });
