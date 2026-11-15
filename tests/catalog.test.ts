@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterSongs, randomSong, songsForCatalog, validSong, type Song } from '../src/catalog';
+import { filterSongs, parseQrYear, randomSong, songsForCatalog, validSong, type Song } from '../src/catalog';
 import internationalCatalog from '../src/international-catalog.json';
 import internationalPlaylist from '../src/international-playlist.json';
 import { readFileSync } from 'node:fs';
@@ -64,5 +64,25 @@ describe('Catálogo internacional e mix', () => {
     expect(mix).toHaveLength(songs.length + allInternational.length);
     expect(new Set(mix.map(song => song.id)).size).toBe(mix.length);
     expect(filterSongs(mix, '', 2026)).toHaveLength(9);
+  });
+});
+
+describe('Leitura do QR Code', () => {
+  it('aceita apenas um ano de quatro dígitos', () => {
+    expect(parseQrYear('1984')).toBe(1984);
+    for (const value of ['84', ' 1984', '1984 ', 'ano 1984', 'https://site.test/1984', '19a4', '19845']) {
+      expect(parseQrYear(value)).toBeUndefined();
+    }
+  });
+  it('sorteia somente dentro do ano e do modo escolhido', () => {
+    const year = parseQrYear('1984')!;
+    const international = [...internationalCatalog, ...internationalPlaylist] as Song[];
+    for (const mode of ['brazilian', 'international', 'mix'] as const) {
+      const candidates = filterSongs(songsForCatalog(songs, international, mode), '', year);
+      const picked = randomSong(candidates);
+      expect(picked?.year).toBe(year);
+      expect(candidates).toContainEqual(picked);
+      if (mode !== 'mix') expect(picked?.origin ?? 'brazilian').toBe(mode);
+    }
   });
 });

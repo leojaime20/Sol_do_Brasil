@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
-import { ArrowDown, ArrowRight, Check, ChevronLeft, ChevronRight, Disc3, Headphones, Library, LoaderCircle, LogOut, Music2, Search, ShieldCheck, Shuffle, Sun, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, Camera, Check, ChevronLeft, ChevronRight, Disc3, Headphones, Library, LoaderCircle, LogOut, Music2, Search, ShieldCheck, Shuffle, Sun, X } from 'lucide-react';
 import { auth, db, signIn } from './firebase';
 import { filterSongs, randomSong, songsForCatalog, validSong, type Catalog, type Song } from './catalog';
 import internationalCatalog from './international-catalog.json';
 import internationalPlaylist from './international-playlist.json';
+import QrScanner from './QrScanner';
 
 type View = 'play' | 'library' | 'help';
 type Session = 'loading' | 'signed-out' | 'pending' | 'approved' | 'error';
@@ -44,6 +46,7 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [decade, setDecade] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     if (isDemo) {
@@ -116,6 +119,13 @@ export default function App() {
     const next = randomSong(all ? songs : yearSongs, selected?.id);
     if (next) { setYear(next.year); setSelected(next); setView('play'); }
   }
+  function openScannedYear(scannedYear: number) {
+    const next = randomSong(filterSongs(songs, '', scannedYear), lastSelectedIdByYear.current.get(scannedYear));
+    if (!next) return;
+    lastSelectedIdByYear.current.set(scannedYear, next.id);
+    flushSync(() => { setYear(scannedYear); setSelected(next); setScanning(false); });
+    window.location.assign(next.spotifyUrl);
+  }
 
   if (session !== 'approved') return <div className="entry-page">
     <header className="entry-header"><Brand/><span className="private-badge"><ShieldCheck size={15}/> ACESSO POR CONVITE</span></header>
@@ -154,6 +164,7 @@ export default function App() {
       <nav className="tabs" aria-label="Navegação principal"><button className={view === 'play' ? 'active' : ''} onClick={() => setView('play')}><Headphones size={18}/> Escolher um ano</button><button className={view === 'library' ? 'active' : ''} onClick={() => setView('library')}><Library size={18}/> Acervo</button><button className={view === 'help' ? 'active' : ''} onClick={() => setView('help')}><Music2 size={18}/> Como jogar</button></nav>
       {error && catalog !== 'international' && <div className="error-message" role="alert">{error}<button onClick={() => location.reload()}>Tentar novamente</button></div>}
       {loadingSongs && catalog !== 'international' ? <div className="empty-state" role="status"><LoaderCircle className="spin"/><h2>Afinando os instrumentos…</h2><p>Seu acervo está chegando.</p></div> : !songs.length && !error ? <div className="empty-state"><Disc3/><h2>A seleção está a caminho.</h2><p>O organizador ainda está preparando o acervo.</p></div> : view === 'play' ? <>
+        <section className="qr-callout" aria-label="Ler ano com QR Code"><div className="qr-callout-copy"><span className="qr-callout-icon"><Camera size={24}/></span><div><h2>Tem um QR Code?</h2><p>Leia o ano e abra uma música do catálogo {catalogDetails[catalog].title.toLowerCase()} no Spotify.</p></div></div><button className="qr-open-button" onClick={() => setScanning(true)}><Camera size={20}/> Ler QR Code <ArrowRight size={18}/></button></section>
         <section className="year-picker" aria-label="Selecionar ano"><div className="year-label"><span className="step-number">01</span><div><h2>Escolha o ano</h2><p>Cada época tem o seu som.</p></div></div><div className="year-controls"><button className="round-button" aria-label="Ano anterior disponível" onClick={() => selectYear(years[years.indexOf(year)-1])} disabled={years.indexOf(year) <= 0}><ChevronLeft/></button><div className="year-select"><label htmlFor="year">{catalog === 'brazilian' ? 'ANO DO LANÇAMENTO' : 'ANO DA MÚSICA'}</label><select id="year" value={year} onChange={event => selectYear(Number(event.target.value))}>{years.map(item => <option key={item} value={item}>{item}</option>)}</select><ArrowDown size={16}/></div><button className="round-button" aria-label="Próximo ano disponível" onClick={() => selectYear(years[years.indexOf(year)+1])} disabled={years.indexOf(year) === years.length-1}><ChevronRight/></button></div><button className="surprise-button" onClick={() => shuffle(true)}><Shuffle size={17}/> Me surpreenda</button></section>
         {selected && <section className="now-card" aria-label="Música selecionada"><div className="record-art"><div className="art-lines"/><span className="record-top">SOL DO BRASIL • SELEÇÃO MUSICAL</span><div className="sun-record"><div className="sun-record-core"><Music2 size={24}/><strong>{selected.year}</strong><span>{selected.sourceUrl ? 'ANO DA SELEÇÃO' : 'ANO DO LANÇAMENTO'}</span></div></div><span className="record-bottom">UM ANO. MIL MEMÓRIAS.</span><span className="art-note one">♪</span><span className="art-note two">♫</span></div><div className="now-copy"><span className="card-label"><span className="green-dot"/> O SOM DA VEZ</span><h2>{selected.title}</h2><p className="artist">{selected.artist}</p><div className="track-meta"><span>{selected.year}</span><span>MÚSICA {selected.origin === 'international' ? 'INTERNACIONAL' : 'BRASILEIRA'}</span></div><a className="spotify-button" href={selected.spotifyUrl} target="_blank" rel="noopener noreferrer" onClick={() => setNotice('A faixa foi aberta no Spotify. Toque em reproduzir por lá.')}><Spotify/> Abrir no Spotify <ArrowRight size={19}/></a><button className="another-button" onClick={() => shuffle()} disabled={yearSongs.length < 2}><Shuffle size={17}/> Outra música de {year}</button>{selected.sourceUrl && <a className="source-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Fonte da seleção: {selected.sourceUrl.includes('officialcharts') ? 'Official Charts' : 'Top40Charts.net'} ↗</a>}<p className="playback-note">Abre a faixa no app ou no site do Spotify.</p></div></section>}
         <section className="year-tracks"><div className="section-heading"><div><span className="step-number">02</span><h2>Mais sons de {year}</h2></div><span>{yearSongs.length} {yearSongs.length === 1 ? 'música' : 'músicas'}</span></div><div className="song-list">{yearSongs.map((song,index) => <button key={song.id} className={`song-row ${selected?.id === song.id ? 'selected' : ''}`} onClick={() => setSelected(song)} aria-pressed={selected?.id === song.id}><span className="track-number">{selected?.id === song.id ? <span className="equalizer"><i/><i/><i/></span> : String(index+1).padStart(2,'0')}</span><span className="song-info"><b>{song.title}</b><span>{song.artist}{catalog === 'mix' && <em className="song-origin"> · {song.origin === 'international' ? 'Internacional' : 'Brasileira'}</em>}</span></span><span className="row-year">{song.year}</span><span className="track-action">{selected?.id === song.id ? <Check size={17}/> : <ArrowRight size={17}/>}</span></button>)}</div></section>
@@ -162,7 +173,7 @@ export default function App() {
         <p className="help-intro">Escute, coloque cada música no tempo e marque seus pontos.</p>
         {[
           {n:'01', title:'Comece sua linha do tempo', body:'Cada jogador recebe uma carta inicial e deixa o ano visível. Essa carta abre sua linha do tempo, mas não vale pontos.'},
-          {n:'02', title:'Pegue uma carta e solte o som', body:'Na sua vez, pegue uma nova carta sem olhar o ano. Outro jogador vê a carta, seleciona o ano no app e abre uma música daquele ano no Spotify, sem mostrar a carta nem a tela para você.'},
+          {n:'02', title:'Pegue uma carta e solte o som', body:'Na sua vez, pegue uma nova carta sem olhar o ano. Outro jogador vê a carta e usa Ler QR Code para abrir uma música daquele ano automaticamente no Spotify. Também pode selecionar o ano no app e abrir a faixa, sem mostrar a carta nem a tela para você.'},
           {n:'03', title:'Posicione e dê seus palpites', body:'Depois de ouvir, indique onde a nova carta entra na sua linha do tempo, do ano mais antigo ao mais recente. Diga também, se souber, o artista e o nome da música. Defina as três respostas antes de revelarem a carta ou a tela.'},
           {n:'04', title:'Revele e marque os pontos', body:'Confira o ano, o artista e a música. Se a posição estiver certa, ganhe a carta e acrescente-a à sua linha do tempo. Marque os acertos com peças físicas: artista e música valem pontos mesmo se você errar a posição.'},
           {n:'05', title:'Encerre a partida', body:'Joguem o mesmo número de turnos. Vence quem somar mais pontos; em caso de empate, vence quem tiver mais cartas na linha do tempo.'},
@@ -175,6 +186,6 @@ export default function App() {
         <div className="help-callout"><Spotify/><p>Você usa sua própria conta no Spotify. A disponibilidade das faixas e a reprodução dependem do serviço e do seu plano.</p></div>
         <button className="primary" onClick={() => setView('play')}>Vamos escolher um som <ArrowRight size={18}/></button>
       </section>}
-    </main><Footer/>{notice && <div className="toast" role="status"><Check size={18}/>{notice}<button onClick={() => setNotice('')} aria-label="Fechar aviso"><X size={18}/></button></div>}
+    </main><Footer/>{scanning && <QrScanner years={years} onYear={openScannedYear} onClose={() => setScanning(false)}/>}{notice && <div className="toast" role="status"><Check size={18}/>{notice}<button onClick={() => setNotice('')} aria-label="Fechar aviso"><X size={18}/></button></div>}
   </div>;
 }

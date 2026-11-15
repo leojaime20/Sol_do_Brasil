@@ -1,5 +1,8 @@
 export type Song = { id: string; title: string; artist: string; year: number; spotifyUrl: string; origin?: 'brazilian' | 'international'; sourceUrl?: string; sourceRank?: string | number };
 export type Catalog = 'brazilian' | 'international' | 'mix';
+export function parseQrYear(value: string): number | undefined {
+  return /^\d{4}$/.test(value) ? Number(value) : undefined;
+}
 export function songsForCatalog(brazilian: Song[], international: Song[], catalog: Catalog): Song[] {
   if (catalog === 'brazilian') return brazilian;
   if (catalog === 'international') return international;
