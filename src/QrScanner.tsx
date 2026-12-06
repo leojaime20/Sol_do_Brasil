@@ -7,6 +7,8 @@ type Props = { years: number[]; onYear: (year: number) => void; onClose: () => v
 export default function QrScanner({ years, onYear, onClose }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const yearsRef = useRef(years);
+  yearsRef.current = years;
   const onYearRef = useRef(onYear);
   const [message, setMessage] = useState('Aponte a câmera para um QR Code com o ano.');
   const [starting, setStarting] = useState(true);
@@ -37,7 +39,7 @@ export default function QrScanner({ years, onYear, onClose }: Props) {
             const year = parseQrYear(result.getText());
             if (year === undefined) {
               setMessage('QR Code inválido. Ele deve conter somente o ano, por exemplo 1984.');
-            } else if (!years.includes(year)) {
+            } else if (!yearsRef.current.includes(year)) {
               setMessage(`O ano ${year} não tem músicas neste catálogo.`);
             } else {
               handled = true;
@@ -62,7 +64,7 @@ export default function QrScanner({ years, onYear, onClose }: Props) {
 
     void start();
     return () => { disposed = true; stop?.(); };
-  }, [years]);
+  }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) { if (event.key === 'Escape') onClose(); }
@@ -75,6 +77,12 @@ export default function QrScanner({ years, onYear, onClose }: Props) {
       <div className="qr-dialog-heading"><span><Camera size={21}/> Ler QR Code</span><button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar câmera"><X size={22}/></button></div>
       <div className="qr-video-wrap"><video ref={videoRef} autoPlay muted playsInline aria-label="Imagem da câmera"/><div className="qr-target" aria-hidden="true"/>{starting && <LoaderCircle className="qr-loading spin" size={28}/>}</div>
       <p className="qr-message" role="status">{message}</p>
+      <details className="qr-permissions">
+        <summary>Lembrar a permissão da câmera</summary>
+        <p>No Safari do iPhone, abra o menu da página e procure os ajustes deste site. Em Câmera, escolha <strong>Permitir</strong>.</p>
+        <p>No Chrome do Android, escolha <strong>Permitir durante o uso do site</strong> quando o navegador pedir a câmera.</p>
+        <p>A escolha vale para {window.location.hostname} neste navegador.</p>
+      </details>
       <button type="button" className="secondary full" onClick={onClose}>Cancelar leitura</button>
     </div>
   </div>;

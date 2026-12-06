@@ -8,6 +8,7 @@ import { filterSongs, randomSong, songsForCatalog, validSong, type Catalog, type
 import internationalCatalog from './international-catalog.json';
 import internationalPlaylist from './international-playlist.json';
 import QrScanner from './QrScanner';
+import { openScannedTrack } from './openScannedTrack';
 
 type View = 'play' | 'library' | 'help';
 type Session = 'loading' | 'signed-out' | 'pending' | 'approved' | 'error';
@@ -42,11 +43,10 @@ export default function App() {
   const [view, setView] = useState<View>('play');
   const [year, setYear] = useState(2000);
   const [selected, setSelected] = useState<Song>();
-  const spotifyLinkRef = useRef<HTMLAnchorElement>(null);
   const lastSelectedIdByYear = useRef(new Map<number, string>());
   const [search, setSearch] = useState('');
   const [decade, setDecade] = useState<number | null>(null);
-  const [notice, setNotice] = useState<{ text: string; url?: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
@@ -92,7 +92,7 @@ export default function App() {
   useEffect(() => {
     if (selected) lastSelectedIdByYear.current.set(selected.year, selected.id);
   }, [selected]);
-  useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), notice.url ? 12000 : 6000); return () => clearTimeout(timer); }, [notice]);
+  useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), 6000); return () => clearTimeout(timer); }, [notice]);
 
   async function login() {
     setBusy(true); setError('');
@@ -102,7 +102,7 @@ export default function App() {
     } finally { setBusy(false); }
   }
   async function logout() {
-    try { await signOut(auth); setView('play'); setCatalogChosen(false); setCatalog('brazilian'); } catch { setNotice({ text: 'Não foi possível sair. Tente novamente.' }); }
+    try { await signOut(auth); setView('play'); setCatalogChosen(false); setCatalog('brazilian'); } catch { setNotice('Não foi possível sair. Tente novamente.'); }
   }
   function chooseCatalog(next: Catalog) {
     setCatalog(next); setCatalogChosen(true); setSearch(''); setDecade(null); setView('play');
@@ -125,9 +125,7 @@ export default function App() {
     if (!next) return;
     lastSelectedIdByYear.current.set(scannedYear, next.id);
     flushSync(() => { setYear(scannedYear); setSelected(next); setScanning(false); });
-    // Use the same link as the visible Spotify button, including its new-tab behavior.
-    spotifyLinkRef.current?.click();
-    setNotice({ text: 'Se o Spotify não abriu, toque aqui:', url: next.spotifyUrl });
+    openScannedTrack(next.spotifyUrl);
   }
 
   if (session !== 'approved') return <div className="entry-page">
@@ -169,7 +167,7 @@ export default function App() {
       {loadingSongs && catalog !== 'international' ? <div className="empty-state" role="status"><LoaderCircle className="spin"/><h2>Afinando os instrumentos…</h2><p>Seu acervo está chegando.</p></div> : !songs.length && !error ? <div className="empty-state"><Disc3/><h2>A seleção está a caminho.</h2><p>O organizador ainda está preparando o acervo.</p></div> : view === 'play' ? <>
         <section className="qr-callout" aria-label="Ler ano com QR Code"><div className="qr-callout-copy"><span className="qr-callout-icon"><Camera size={24}/></span><div><h2>Tem um QR Code?</h2><p>Leia o ano e abra uma música do catálogo {catalogDetails[catalog].title.toLowerCase()} no Spotify.</p></div></div><button className="qr-open-button" onClick={() => setScanning(true)}><Camera size={20}/> Ler QR Code <ArrowRight size={18}/></button></section>
         <section className="year-picker" aria-label="Selecionar ano"><div className="year-label"><span className="step-number">01</span><div><h2>Escolha o ano</h2><p>Cada época tem o seu som.</p></div></div><div className="year-controls"><button className="round-button" aria-label="Ano anterior disponível" onClick={() => selectYear(years[years.indexOf(year)-1])} disabled={years.indexOf(year) <= 0}><ChevronLeft/></button><div className="year-select"><label htmlFor="year">{catalog === 'brazilian' ? 'ANO DO LANÇAMENTO' : 'ANO DA MÚSICA'}</label><select id="year" value={year} onChange={event => selectYear(Number(event.target.value))}>{years.map(item => <option key={item} value={item}>{item}</option>)}</select><ArrowDown size={16}/></div><button className="round-button" aria-label="Próximo ano disponível" onClick={() => selectYear(years[years.indexOf(year)+1])} disabled={years.indexOf(year) === years.length-1}><ChevronRight/></button></div><button className="surprise-button" onClick={() => shuffle(true)}><Shuffle size={17}/> Me surpreenda</button></section>
-        {selected && <section className="now-card" aria-label="Música selecionada"><div className="record-art"><div className="art-lines"/><span className="record-top">SOL DO BRASIL • SELEÇÃO MUSICAL</span><div className="sun-record"><div className="sun-record-core"><Music2 size={24}/><strong>{selected.year}</strong><span>{selected.sourceUrl ? 'ANO DA SELEÇÃO' : 'ANO DO LANÇAMENTO'}</span></div></div><span className="record-bottom">UM ANO. MIL MEMÓRIAS.</span><span className="art-note one">♪</span><span className="art-note two">♫</span></div><div className="now-copy"><span className="card-label"><span className="green-dot"/> O SOM DA VEZ</span><h2>{selected.title}</h2><p className="artist">{selected.artist}</p><div className="track-meta"><span>{selected.year}</span><span>MÚSICA {selected.origin === 'international' ? 'INTERNACIONAL' : 'BRASILEIRA'}</span></div><a ref={spotifyLinkRef} className="spotify-button" href={selected.spotifyUrl} target="_blank" rel="noopener noreferrer" onClick={() => setNotice({ text: 'A faixa foi aberta no Spotify. Toque em reproduzir por lá.' })}><Spotify/> Abrir no Spotify <ArrowRight size={19}/></a><button className="another-button" onClick={() => shuffle()} disabled={yearSongs.length < 2}><Shuffle size={17}/> Outra música de {year}</button>{selected.sourceUrl && <a className="source-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Fonte da seleção: {selected.sourceUrl.includes('officialcharts') ? 'Official Charts' : 'Top40Charts.net'} ↗</a>}<p className="playback-note">Abre a faixa no app ou no site do Spotify.</p></div></section>}
+        {selected && <section className="now-card" aria-label="Música selecionada"><div className="record-art"><div className="art-lines"/><span className="record-top">SOL DO BRASIL • SELEÇÃO MUSICAL</span><div className="sun-record"><div className="sun-record-core"><Music2 size={24}/><strong>{selected.year}</strong><span>{selected.sourceUrl ? 'ANO DA SELEÇÃO' : 'ANO DO LANÇAMENTO'}</span></div></div><span className="record-bottom">UM ANO. MIL MEMÓRIAS.</span><span className="art-note one">♪</span><span className="art-note two">♫</span></div><div className="now-copy"><span className="card-label"><span className="green-dot"/> O SOM DA VEZ</span><h2>{selected.title}</h2><p className="artist">{selected.artist}</p><div className="track-meta"><span>{selected.year}</span><span>MÚSICA {selected.origin === 'international' ? 'INTERNACIONAL' : 'BRASILEIRA'}</span></div><a className="spotify-button" href={selected.spotifyUrl} target="_blank" rel="noopener noreferrer" onClick={() => setNotice('A faixa foi aberta no Spotify. Toque em reproduzir por lá.')}><Spotify/> Abrir no Spotify <ArrowRight size={19}/></a><button className="another-button" onClick={() => shuffle()} disabled={yearSongs.length < 2}><Shuffle size={17}/> Outra música de {year}</button>{selected.sourceUrl && <a className="source-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Fonte da seleção: {selected.sourceUrl.includes('officialcharts') ? 'Official Charts' : 'Top40Charts.net'} ↗</a>}<p className="playback-note">Abre a faixa no app ou no site do Spotify.</p></div></section>}
         <section className="year-tracks"><div className="section-heading"><div><span className="step-number">02</span><h2>Mais sons de {year}</h2></div><span>{yearSongs.length} {yearSongs.length === 1 ? 'música' : 'músicas'}</span></div><div className="song-list">{yearSongs.map((song,index) => <button key={song.id} className={`song-row ${selected?.id === song.id ? 'selected' : ''}`} onClick={() => setSelected(song)} aria-pressed={selected?.id === song.id}><span className="track-number">{selected?.id === song.id ? <span className="equalizer"><i/><i/><i/></span> : String(index+1).padStart(2,'0')}</span><span className="song-info"><b>{song.title}</b><span>{song.artist}{catalog === 'mix' && <em className="song-origin"> · {song.origin === 'international' ? 'Internacional' : 'Brasileira'}</em>}</span></span><span className="row-year">{song.year}</span><span className="track-action">{selected?.id === song.id ? <Check size={17}/> : <ArrowRight size={17}/>}</span></button>)}</div></section>
         <div className="bottom-note"><Sun size={20}/><p>Não é só uma música. <strong>É uma época inteira.</strong></p><span>♪</span></div>
       </> : view === 'library' ? <section className="library-section"><label className="search-input"><Search size={20}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Busque uma música, artista ou ano" aria-label="Buscar música, artista ou ano"/>{search && <button onClick={() => setSearch('')} aria-label="Limpar busca"><X size={18}/></button>}</label><div className="decades" aria-label="Filtrar por década"><button onClick={() => setDecade(null)} className={decade === null ? 'active' : ''}>Todas as épocas</button>{[...new Set(years.map(y => Math.floor(y/10)*10))].map(item => <button key={item} className={decade === item ? 'active' : ''} onClick={() => setDecade(item)}>Anos {String(item).slice(-2)}</button>)}</div><div className="section-heading"><h2>Nosso acervo</h2><span>{results.length} {results.length === 1 ? 'música encontrada' : 'músicas encontradas'}</span></div>{results.length ? <div className="song-list">{results.map(song => <button className="song-row" key={song.id} onClick={() => choose(song)}><span className="library-disc"><Disc3 size={22}/></span><span className="song-info"><b>{song.title}</b><span>{song.artist}{catalog === 'mix' && <em className="song-origin"> · {song.origin === 'international' ? 'Internacional' : 'Brasileira'}</em>}</span></span><span className="row-year">{song.year}</span><ArrowRight size={17}/></button>)}</div> : <div className="empty-state"><Search/><h2>Esse som ainda não apareceu.</h2><p>Tente outro nome, artista ou ano.</p><button className="secondary" onClick={() => {setSearch('');setDecade(null);}}>Limpar filtros</button></div>}</section> : <section className="help-section">
@@ -189,6 +187,6 @@ export default function App() {
         <div className="help-callout"><Spotify/><p>Você usa sua própria conta no Spotify. A disponibilidade das faixas e a reprodução dependem do serviço e do seu plano.</p></div>
         <button className="primary" onClick={() => setView('play')}>Vamos escolher um som <ArrowRight size={18}/></button>
       </section>}
-    </main><Footer/>{scanning && <QrScanner years={years} onYear={openScannedYear} onClose={() => setScanning(false)}/>}{notice && <div className="toast" role="status"><Check size={18}/>{notice.text}{notice.url && <a href={notice.url} target="_blank" rel="noopener noreferrer">Abrir no Spotify</a>}<button onClick={() => setNotice(null)} aria-label="Fechar aviso"><X size={18}/></button></div>}
+    </main><Footer/>{scanning && <QrScanner years={years} onYear={openScannedYear} onClose={() => setScanning(false)}/>}{notice && <div className="toast" role="status"><Check size={18}/>{notice}<button onClick={() => setNotice(null)} aria-label="Fechar aviso"><X size={18}/></button></div>}
   </div>;
 }
